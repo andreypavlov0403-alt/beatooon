@@ -1,0 +1,706 @@
+import * as THREE from 'three';
+
+let scene, camera, renderer, fragments = [];
+let containerElement;
+let clock = new THREE.Clock();
+let isMobile = false;
+let isTablet = false;
+let pixelRatio = 1;
+let animationId = null;
+let lastTime = 0;
+let currentProgress = 0;
+let autoRotateAngle = 0;
+
+// Оптимизация: целевой FPS
+const TARGET_FPS_MOBILE = 30;
+const TARGET_FPS_TABLET = 45;
+const TARGET_FPS_DESKTOP = 60;
+let targetFPS = TARGET_FPS_DESKTOP;
+
+// Количество фрагментов по устройствам
+const FRAGMENT_COUNT = { mobile: 27, tablet: 64, desktop: 125 };
+
+/**
+ * Определение типа устройства
+ */
+function detectDevice() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const ua = navigator.userAgent.toLowerCase();
+    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const gpu = navigator.hardwareConcurrency || 4;
+
+    if (width < 600 || height < 400 || gpu <= 2) return 'mobile';
+    if (width < 1024 || (width < 1200 && isTouchDevice) || /android|iphone|ipod|ipad|tablet/.test(ua)) return 'tablet';
+    return 'desktop';
+}
+
+/**
+ * Создание реалистичной текстуры бетона
+ */
+function createConcreteTexture(size = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    // Базовый цвет — светло-серый бетон
+    ctx.fillStyle = '#b5b5ad';
+    ctx.fillRect(0, 0, size, size);
+
+    // Крупные тёмные агрегаты (щебень)
+    for (let i = 0; i < 60; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const rx = 5 + Math.random() * 18;
+        const ry = 4 + Math.random() * 14;
+        const brightness = 55 + Math.random() * 45;
+        ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness - 3})`;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Средние агрегаты
+    for (let i = 0; i < 150; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const radius = 2 + Math.random() * 6;
+        const brightness = 75 + Math.random() * 50;
+        ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Светлая цементная паста
+    for (let i = 0; i < 400; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const radius = 1 + Math.random() * 8;
+        const brightness = 175 + Math.random() * 55;
+        ctx.fillStyle = `rgba(${brightness}, ${brightness}, ${brightness - 2}, 0.4)`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Мелкий шум
+    const imageData = ctx.getImageData(0, 0, size, size);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+        const noise = (Math.random() - 0.5) * 18;
+        data[i] = Math.max(0, Math.min(255, data[i] + noise));
+        data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
+        data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
+    }
+    ctx.putImageData(imageData, 0, 0);
+
+    // Трещины (тонкие линии)
+    ctx.strokeStyle = 'rgba(35, 35, 32, 0.25)';
+    ctx.lineWidth = 0.5;
+    for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        let x = Math.random() * size;
+        let y = Math.random() * size;
+        ctx.moveTo(x, y);
+        const segs = 3 + Math.floor(Math.random() * 4);
+        for (let j = 0; j < segs; j++) {
+            x += (Math.random() - 0.5) * 35;
+            y += (Math.random() - 0.5) * 35;
+            ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = isMobile ? 4 : 8;
+    return texture;
+}
+
+/**
+ * Bump-карта
+ */
+function createBumpMap(size = 512) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, size, size);
+
+    const imageData = ctx.getImageData(0, 0, size, size);
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+        const val = Math.max(0, Math.min(255, 128 + (Math.random() - 0.5) * 45));
+        data[i] = data[i + 1] = data[i + 2] = val;
+    }
+    ctx.putImageData(imageData, 0, 0);
+
+    return new THREE.CanvasTexture(canvas);
+}
+
+/**
+ * Материал бетона
+ */
+function createConcreteMaterial() {
+    const texSize = isMobile ? 128 : (isTablet ? 256 : 512);
+    const texture = createConcreteTexture(texSize);
+    const bumpMap = createBumpMap(texSize);
+
+    return new THREE.MeshStandardMaterial({
+        map: texture,
+        bumpMap: bumpMap,
+        bumpScale: 0.03,
+        roughness: 0.88,
+        metalness: 0.0,
+        color: 0xb5b5ad
+    });
+}
+
+/**
+ * Материал для внутренних поверхностей (свежий скол)
+ */
+function createInnerMaterial() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#888880';
+    ctx.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 400; i++) {
+        const x = Math.random() * 64;
+        const y = Math.random() * 64;
+        const brightness = 70 + Math.random() * 60;
+        ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+        ctx.fillRect(x, y, 2, 2);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    return new THREE.MeshStandardMaterial({
+        map: texture,
+        roughness: 0.95,
+        metalness: 0.0,
+        color: 0x888880
+    });
+}
+
+/**
+ * Создание осколков бетонного куба
+ * Реалистичное разрушение при сжатии:
+ * - Стадия 1: Вертикальные трещины
+ * - Стадия 2: Диагональные трещины (конус/песочные часы)
+ * - Стадия 3: Откалывание углов (spalling)
+ * - Стадия 4: Коническое разрушение (два конуса вершинами друг к другу)
+ * - Стадия 5: Полный развал на куски
+ */
+function createFragments(count) {
+    fragments = [];
+    const gridSize = Math.round(Math.pow(count, 1/3));
+    const baseSize = 0.42;
+    const gap = 0.012;
+    const step = baseSize + gap;
+    const innerMaterial = createInnerMaterial();
+    const sizeVars = [0.38, 0.42, 0.46, 0.50, 0.54];
+
+    for (let ix = 0; ix < gridSize; ix++) {
+        for (let iy = 0; iy < gridSize; iy++) {
+            for (let iz = 0; iz < gridSize; iz++) {
+                if (fragments.length >= count) break;
+
+                const sizeIdx = Math.floor(Math.random() * sizeVars.length);
+                const sizeVariation = sizeVars[sizeIdx] * (0.85 + Math.random() * 0.3);
+
+                // Внешние грани — текстура бетона, внутренние — свежий скол
+                const isEdge = ix === 0 || ix === gridSize - 1 ||
+                               iy === 0 || iy === gridSize - 1 ||
+                               iz === 0 || iz === gridSize - 1;
+                const material = isEdge ? createConcreteMaterial() : innerMaterial;
+
+                const geometry = new THREE.BoxGeometry(sizeVariation, sizeVariation, sizeVariation, 1, 1, 1);
+                const cube = new THREE.Mesh(geometry, material);
+
+                const x = (ix - (gridSize - 1) / 2) * step;
+                const y = (iy - (gridSize - 1) / 2) * step;
+                const z = (iz - (gridSize - 1) / 2) * step;
+
+                cube.position.set(x, y, z);
+                cube.rotation.set(
+                    (Math.random() - 0.5) * 0.01,
+                    (Math.random() - 0.5) * 0.01,
+                    (Math.random() - 0.5) * 0.01
+                );
+
+                if (!isMobile) {
+                    cube.castShadow = true;
+                    cube.receiveShadow = true;
+                }
+
+                scene.add(cube);
+
+                // Параметры для реалистичного разрушения
+                const heightRatio = iy / (gridSize - 1); // 0 = низ, 1 = верх
+                const centerXZ = Math.sqrt(x * x + z * z);
+                const angleXZ = Math.atan2(z, x);
+
+                // Тип осколка для разного поведения
+                let fragmentType = 'core';
+                if (iy === 0 || iy === gridSize - 1) fragmentType = 'cap'; // верх/низ — прижимается к плите
+                if (ix === 0 || ix === gridSize - 1 || iz === 0 || iz === gridSize - 1) fragmentType = 'surface';
+
+                fragments.push({
+                    mesh: cube,
+                    initialPos: cube.position.clone(),
+                    initialRot: cube.rotation.clone(),
+                    heightRatio: heightRatio,
+                    centerXZ: centerXZ,
+                    angleXZ: angleXZ,
+                    fragmentType: fragmentType,
+                    // Задержка разлёта — углы откалываются первыми
+                    delay: fragmentType === 'surface' ? Math.random() * 0.1 : 0.15 + Math.random() * 0.15,
+                    // Скорость вращения при разлёте
+                    rotationSpeed: new THREE.Vector3(
+                        (Math.random() - 0.5) * Math.PI * 4,
+                        (Math.random() - 0.5) * Math.PI * 4,
+                        (Math.random() - 0.5) * Math.PI * 4
+                    ),
+                    // Случайное направление разлёта
+                    scatterDir: new THREE.Vector3(
+                        (Math.random() - 0.5) * 2,
+                        Math.random() * 0.5 - 0.25,
+                        (Math.random() - 0.5) * 2
+                    ).normalize()
+                });
+            }
+        }
+    }
+}
+
+/**
+ * Создание пола
+ */
+function createFloor() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#3a3a38';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4000; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const brightness = 35 + Math.random() * 35;
+        ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+        ctx.fillRect(x, y, 1, 1);
+    }
+    const floorTexture = new THREE.CanvasTexture(canvas);
+    floorTexture.wrapS = THREE.RepeatWrapping;
+    floorTexture.wrapT = THREE.RepeatWrapping;
+    floorTexture.repeat.set(4, 4);
+
+    const floorGeo = new THREE.PlaneGeometry(20, 20);
+    const floorMat = new THREE.MeshStandardMaterial({
+        map: floorTexture,
+        roughness: 0.9,
+        metalness: 0.1,
+        color: 0x3a3a38
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.8;
+    if (!isMobile) floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Верхняя плита (пресс)
+    const plateGeo = new THREE.BoxGeometry(2.5, 0.08, 2.5);
+    const plateMat = new THREE.MeshStandardMaterial({
+        color: 0x555555,
+        roughness: 0.6,
+        metalness: 0.4
+    });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.position.y = 1.2;
+    if (!isMobile) {
+        plate.castShadow = true;
+        plate.receiveShadow = true;
+    }
+    scene.add(plate);
+}
+
+/**
+ * Инициализация 3D-сцены
+ */
+export function init3D(container) {
+    containerElement = container;
+    autoRotateAngle = 0;
+
+    const device = detectDevice();
+    isMobile = device === 'mobile';
+    isTablet = device === 'tablet';
+    targetFPS = device === 'mobile' ? TARGET_FPS_MOBILE : (device === 'tablet' ? TARGET_FPS_TABLET : TARGET_FPS_DESKTOP);
+    pixelRatio = isMobile ? 1 : (isTablet ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
+
+    const fragmentCount = FRAGMENT_COUNT[device];
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2a3f48);
+    scene.fog = isMobile ? null : new THREE.Fog(0x2a3f48, 10, 25);
+
+    const aspect = container.clientWidth / container.clientHeight;
+    camera = new THREE.PerspectiveCamera(40, aspect, 0.1, 100);
+    camera.position.set(3, 2.2, 3.5);
+    camera.lookAt(0, 0, 0);
+
+    // Освещение
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.35);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(3, 5, 2);
+    if (!isMobile) {
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 512;
+        dirLight.shadow.mapSize.height = 512;
+        dirLight.shadow.camera.near = 0.5;
+        dirLight.shadow.camera.far = 20;
+        dirLight.shadow.camera.left = -5;
+        dirLight.shadow.camera.right = 5;
+        dirLight.shadow.camera.top = 5;
+        dirLight.shadow.camera.bottom = -5;
+        dirLight.shadow.bias = -0.001;
+    }
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x8899aa, 0.25);
+    fillLight.position.set(-2, 2, -1);
+    scene.add(fillLight);
+
+    if (!isMobile) {
+        const rimLight = new THREE.DirectionalLight(0xaabbcc, 0.2);
+        rimLight.position.set(0, 1, -3);
+        scene.add(rimLight);
+    }
+
+    renderer = new THREE.WebGLRenderer({
+        antialias: !isMobile,
+        powerPreference: 'high-performance',
+        alpha: false
+    });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(pixelRatio);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = isMobile ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+
+    if (!isMobile) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+
+    container.appendChild(renderer.domElement);
+
+    createFragments(fragmentCount);
+    createFloor();
+
+    animate();
+}
+
+/**
+ * Обновление степени разрушения (0..1)
+ *
+ * РЕАЛИСТИЧНЫЕ ФАЗЫ РАЗРУШЕНИЯ БЕТОННОГО КУБА:
+ *
+ * 0.00 - 0.15: Целый куб, лёгкая вибрация от нагрузки
+ * 0.15 - 0.30: Вертикальные микротрещины (появление первых трещин)
+ * 0.30 - 0.50: Диагональные трещины — начало формирования конуса
+ * 0.50 - 0.70: Формирование "песочных часов" — два конуса вершинами друг к другу
+ *               (hourglass / cone pattern — основной паттерн разрушения!)
+ * 0.70 - 0.85: Откалывание углов (spalling) — боковые куски отлетают
+ * 0.85 - 1.00: Полный развал — конусы рассыпаются на осколки
+ */
+export function setProgress(progress) {
+    if (!fragments.length) return;
+
+    progress = Math.max(0, Math.min(1, progress));
+    currentProgress = progress;
+
+    const maxOffset = 3.5;
+
+    // === Эффект тряски камеры при разрушении ===
+    if (camera && progress > 0.80) {
+        const shakeIntensity = ((progress - 0.80) / 0.20) * 0.06;
+        camera.position.x = 3 + (Math.random() - 0.5) * shakeIntensity;
+        camera.position.z = 3.5 + (Math.random() - 0.5) * shakeIntensity;
+    } else if (camera && progress <= 0.1) {
+        // Возвращаем камеру в исходную позицию
+    }
+
+    // === Эффект вспышки фона при полном разрушении ===
+    if (scene && progress > 0.92) {
+        const flashIntensity = (progress - 0.92) / 0.08;
+        const r = Math.min(0.165 + flashIntensity * 0.15, 0.32);
+        const g = Math.min(0.247 + flashIntensity * 0.08, 0.33);
+        const b = Math.min(0.282 + flashIntensity * 0.08, 0.36);
+        scene.background.setRGB(r, g, b);
+    } else if (scene) {
+        scene.background.setRGB(0.165, 0.247, 0.282);
+    }
+
+    // === Обновление позиции верхней плиты (пресса) ===
+    scene.traverse((obj) => {
+        if (obj.geometry && obj.geometry.type === 'BoxGeometry' &&
+            obj.geometry.parameters.width > 2 && obj.geometry.parameters.height < 0.1) {
+            obj.position.y = 1.2 - progress * 0.15; // Плита опускается
+        }
+    });
+
+    fragments.forEach((frag) => {
+        const { mesh, initialPos, initialRot, heightRatio, centerXZ, angleXZ,
+                fragmentType, delay, rotationSpeed, scatterDir } = frag;
+
+        // Расстояние от центра по высоте (для конусного паттерна)
+        const distFromCenterY = Math.abs(heightRatio - 0.5) * 2; // 0 = центр, 1 = верх/низ
+
+        // === ФАЗА 1: Целый куб с вибрацией ===
+        if (progress < 0.15) {
+            const phaseT = progress / 0.15;
+            const shake = phaseT * 0.004;
+
+            mesh.position.x = initialPos.x + (Math.random() - 0.5) * shake;
+            mesh.position.y = initialPos.y * (1 - progress * 0.02); // Лёгкое сжатие
+            mesh.position.z = initialPos.z + (Math.random() - 0.5) * shake;
+
+            mesh.rotation.set(
+                initialRot.x + (Math.random() - 0.5) * shake * 2,
+                initialRot.y + (Math.random() - 0.5) * shake * 2,
+                initialRot.z
+            );
+            mesh.scale.set(1, 1, 1);
+
+        // === ФАЗА 2: Вертикальные микротрещины ===
+        } else if (progress < 0.30) {
+            const phaseT = (progress - 0.15) / 0.15;
+            const easeT = phaseT * phaseT;
+
+            // Лёгкое сжатие по вертикали
+            const compressY = 1 - easeT * 0.04;
+
+            // Микротрещины — случайное смещение по XZ
+            const crackShake = easeT * 0.015;
+
+            mesh.position.x = initialPos.x + (Math.random() - 0.5) * crackShake;
+            mesh.position.y = initialPos.y * compressY;
+            mesh.position.z = initialPos.z + (Math.random() - 0.5) * crackShake;
+
+            // Лёгкий наклон — начало трещин
+            mesh.rotation.x = initialRot.x + (Math.random() - 0.5) * 0.02 * easeT;
+            mesh.rotation.y = initialRot.y + (Math.random() - 0.5) * 0.02 * easeT;
+            mesh.rotation.z = initialRot.z + (Math.random() - 0.5) * 0.01 * easeT;
+
+            mesh.scale.set(1, 1, 1);
+
+        // === ФАЗА 3: Диагональные трещины — начало конуса ===
+        } else if (progress < 0.50) {
+            const phaseT = (progress - 0.30) / 0.20;
+            const easeT = phaseT * phaseT * (3 - 2 * phaseT); // smoothstep
+
+            // Формирование конуса: центр сужается, верх и низ расширяются
+            // Это ключевой паттерн — hourglass / два конуса
+            const coneSqueeze = easeT * 0.25;
+
+            // Центр (heightRatio ≈ 0.5) сжимается сильнее
+            const squeezeFactor = Math.sin(heightRatio * Math.PI); // 0 на краях, 1 в центре
+            const squeezeAmount = squeezeFactor * coneSqueeze;
+
+            // Смещение: центр к центру куба, края наружу
+            const radialExpand = (1 - squeezeFactor) * easeT * 0.15; // Края расходятся
+            const radialFactor = 1 + radialExpand;
+
+            mesh.position.x = initialPos.x * (radialFactor - squeezeAmount * 0.4);
+            mesh.position.y = initialPos.y * (1 - squeezeAmount * 0.6);
+            mesh.position.z = initialPos.z * (radialFactor - squeezeAmount * 0.4);
+
+            // Поворот — диагональные трещины
+            mesh.rotation.x = initialRot.x + angleXZ * easeT * 0.15 + (Math.random() - 0.5) * 0.03;
+            mesh.rotation.y = initialRot.y + (Math.random() - 0.5) * 0.02;
+            mesh.rotation.z = initialRot.z + (heightRatio - 0.5) * easeT * 0.2;
+
+            mesh.scale.set(1, 1, 1);
+
+        // === ФАЗА 4: Полное формирование "песочных часов" ===
+        } else if (progress < 0.70) {
+            const phaseT = (progress - 0.50) / 0.20;
+            const easeT = phaseT * phaseT * (3 - 2 * phaseT);
+
+            // Максимальное сужение в центре — чёткие два конуса
+            const maxConeSqueeze = 0.35 + easeT * 0.1;
+            const squeezeFactor = Math.sin(heightRatio * Math.PI);
+            const squeezeAmount = squeezeFactor * maxConeSqueeze;
+
+            // Края (верх и низ) начинают немного расходиться
+            const edgeSpread = (1 - squeezeFactor) * easeT * 0.2;
+
+            mesh.position.x = initialPos.x * (1 + edgeSpread - squeezeAmount * 0.5);
+            mesh.position.y = initialPos.y * (1 - squeezeAmount * 0.8);
+            mesh.position.z = initialPos.z * (1 + edgeSpread - squeezeAmount * 0.5);
+
+            // Поворот по диагонали — характерные трещины
+            const diagAngle = angleXZ + Math.PI / 4;
+            mesh.rotation.x = initialRot.x + Math.cos(diagAngle) * easeT * 0.25;
+            mesh.rotation.y = initialRot.y + easeT * 0.1;
+            mesh.rotation.z = initialRot.z + (heightRatio - 0.5) * easeT * 0.35;
+
+            mesh.scale.set(1, 1, 1);
+
+        // === ФАЗА 5: Откалывание углов (spalling) + начало разлёта ===
+        } else if (progress < 0.85) {
+            const conePhase = (progress - 0.50) / 0.20;
+            const scatterPhase = (progress - 0.70) / 0.15;
+            const easeScatter = scatterPhase * scatterPhase;
+
+            // Конусная форма сохраняется но начинает разваливаться
+            const squeezeFactor = Math.sin(heightRatio * Math.PI);
+            const squeezeAmount = squeezeFactor * 0.45 * (1 - easeScatter * 0.3);
+
+            // Боковые осколки откалываются первыми
+            const isSide = fragmentType === 'surface';
+            const scatterDelay = isSide ? 0 : delay;
+            const scatterProgress = Math.max(0, (scatterPhase - scatterDelay) / (1 - scatterDelay));
+            const easeScatterProgress = scatterProgress * scatterProgress;
+
+            // Разлёт от центра
+            const scatterDist = easeScatterProgress * maxOffset * 0.5;
+
+            // Для боковых осколков — сильное откалывание наружу
+            const sideScatter = isSide ? 1.5 : 1.0;
+
+            mesh.position.x = initialPos.x * (1 - squeezeAmount * 0.4) +
+                              scatterDir.x * scatterDist * sideScatter;
+            mesh.position.y = initialPos.y * (1 - squeezeAmount * 0.7) +
+                              scatterDir.y * scatterDist * 0.3;
+            mesh.position.z = initialPos.z * (1 - squeezeAmount * 0.4) +
+                              scatterDir.z * scatterDist * sideScatter;
+
+            // Вращение при откалывании
+            mesh.rotation.x = initialRot.x + rotationSpeed.x * easeScatterProgress * 0.5;
+            mesh.rotation.y = initialRot.y + rotationSpeed.y * easeScatterProgress * 0.5;
+            mesh.rotation.z = initialRot.z + rotationSpeed.z * easeScatterProgress * 0.5;
+
+            mesh.scale.set(1, 1, 1);
+
+        // === ФАЗА 6: Полный развал на осколки ===
+        } else {
+            const scatterPhase = (progress - 0.85) / 0.15;
+            const easeScatter = scatterPhase * scatterPhase * (3 - 2 * scatterPhase);
+
+            // Полный разлёт — как на фото с кучей разбитых кубиков
+            const scatterDist = easeScatter * maxOffset;
+
+            // Гравитация — осколки падают вниз
+            const gravity = easeScatter * easeScatter * 2.0;
+
+            // Верхние осколки летят выше, нижние — остаются внизу
+            const heightBias = (heightRatio - 0.3) * 0.5;
+
+            mesh.position.x = initialPos.x + scatterDir.x * scatterDist * 1.2;
+            mesh.position.y = initialPos.y + scatterDir.y * scatterDist * 0.4 +
+                              heightBias - gravity;
+            mesh.position.z = initialPos.z + scatterDir.z * scatterDist * 1.2;
+
+            // Сильное вращение
+            mesh.rotation.x = initialRot.x + rotationSpeed.x * easeScatter;
+            mesh.rotation.y = initialRot.y + rotationSpeed.y * easeScatter;
+            mesh.rotation.z = initialRot.z + rotationSpeed.z * easeScatter;
+
+            // Осколки уменьшаются (крошатся)
+            const shrink = 1 - easeScatter * 0.25;
+            mesh.scale.set(shrink, shrink, shrink);
+        }
+    });
+}
+
+/**
+ * Очистка
+ */
+export function dispose3D() {
+    if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
+    if (renderer) {
+        renderer.dispose();
+        if (renderer.domElement && renderer.domElement.parentNode) {
+            renderer.domElement.parentNode.removeChild(renderer.domElement);
+        }
+    }
+    fragments.forEach(f => {
+        if (f.mesh) {
+            f.mesh.geometry?.dispose();
+            if (Array.isArray(f.mesh.material)) {
+                f.mesh.material.forEach(m => m.dispose());
+            } else {
+                f.mesh.material?.dispose();
+            }
+        }
+    });
+    fragments = [];
+    scene = null;
+    camera = null;
+    renderer = null;
+    currentProgress = 0;
+    autoRotateAngle = 0;
+}
+
+/**
+ * Анимационный цикл с ограничением FPS
+ */
+function animate(currentTime = 0) {
+    animationId = requestAnimationFrame(animate);
+
+    const delta = currentTime - lastTime;
+    const frameInterval = 1000 / targetFPS;
+
+    if (delta < frameInterval) return;
+    lastTime = currentTime - (delta % frameInterval);
+
+    if (renderer && scene && camera) {
+        // Плавное вращение камеры когда куб целый
+        if (currentProgress < 0.1) {
+            autoRotateAngle += 0.003;
+            camera.position.x = Math.cos(autoRotateAngle) * 4.5;
+            camera.position.z = Math.sin(autoRotateAngle) * 4.5;
+            camera.position.y = 2.5 + Math.sin(autoRotateAngle * 0.5) * 0.4;
+            camera.lookAt(0, 0, 0);
+        }
+
+        renderer.render(scene, camera);
+    }
+}
+
+/**
+ * Обработка ресайза
+ */
+let resizeTimeout;
+window.addEventListener('resize', () => {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(() => {
+        if (camera && renderer && containerElement) {
+            const width = containerElement.clientWidth;
+            const height = containerElement.clientHeight;
+
+            const device = detectDevice();
+            const newPixelRatio = device === 'mobile' ? 1 :
+                                  (device === 'tablet' ? Math.min(window.devicePixelRatio, 1.5) :
+                                   Math.min(window.devicePixelRatio, 2));
+
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(newPixelRatio);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+        }
+    }, 100);
+});

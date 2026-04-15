@@ -1,0 +1,265 @@
+const translations = {
+    ru: {
+        headerTitle: "🧱 Бетон-тест",
+        headerSpan: "плавная анимация",
+        headerSubhead: "60 ступеней разрушения · Реалистичные трещины · Динамические осколки",
+        gridHeader: "Классы бетона B10–B90",
+        gridHint: "▼ выберите класс",
+        sortClassAsc: "Класс (А-Я)",
+        sortClassDesc: "Класс (Я-А)",
+        sortStrengthAsc: "Прочность (↑)",
+        sortStrengthDesc: "Прочность (↓)",
+        filterAll: "Все классы",
+        filterFoundation: "Фундаменты",
+        filterWalls: "Стены/перекрытия",
+        filterBridges: "Мосты/тоннели",
+        filterHighrise: "Высотные",
+        filterSpecial: "Спецсооружения",
+        favorites: "⭐ Избранное",
+        addToFavorites: "Добавить в избранное",
+        removeFromFavorites: "Убрать из избранного",
+        strengthLabel: "Прочность на сжатие",
+        unit: "МПа",
+        usageLabel: "🏗️ Применение",
+        stagesTitle: "📉 Этапы разрушения",
+        stageMicro: "Микротрещины:",
+        stageCracks: "Трещины:",
+        stageFractures: "Разломы:",
+        stageFailure: "Разрушение:",
+        frameStates: ["Целый", "Микротрещины", "Трещины", "Разломы", "Разрушение", "ПОЛНОЕ РАЗРУШЕНИЕ"],
+        testBtn: "Анимировать разрушение",
+        repeatBtn: "Повторить анимацию",
+        applyLoad: "Испытать",
+        loadTestPlaceholder: "Нагрузка (МПа)",
+        resultMsg: "Прочность {class} составляет {strength} МПа",
+        compareCars: "🚗 3 авто на ладони",
+        compareSea: "🌊 Давление в Балтике",
+        compareElephants: "🐘 2 слона",
+        compCarsDesc: "Давление {strength} МПа — это как {carsCount} групп по 3 автомобиля (4.5 т) на ладони 100 см².",
+        compSeaDesc: "Прочность {strength} МПа соответствует давлению на глубине {depth} м. Макс. глубина Балтики — 459 м.",
+        compElephantsDesc: "Два слона (10 т) создают давление {strength} МПа на площади {area} см².",
+        compareToggle: "🔍 Сравнить",
+        compareTitle: "Сравнение классов бетона",
+        comparePlaceholder1: "Выберите первый класс",
+        comparePlaceholder2: "Выберите второй класс",
+        compareBtn: "▶ Сравнить анимацию",
+        compareReset: "Сбросить",
+        addToCompare: "➕ Добавить к сравнению",
+        removeFromCompare: "➖ Убрать",
+        diffStrength: "Разница в прочности",
+        relativeDiff: "Относительная разница",
+        stronger: "Более прочный",
+        adviceTitle: "💡 Совет",
+        adviceEqual: "Оба класса имеют одинаковую прочность. Рекомендуем выбирать исходя из области применения и стоимости.",
+        adviceFirst: "Класс {class1} прочнее на {percent}%. Он лучше подходит для ответственных конструкций, где требуется высокая несущая способность.",
+        adviceSecond: "Класс {class2} прочнее на {percent}%. Он лучше подходит для ответственных конструкций, где требуется высокая несущая способность.",
+        adviceFirstByUsage: "Класс {class1} рекомендуется для {usage1}, а класс {class2} — для {usage2}. Выбирайте в зависимости от задачи.",
+        paramStrength: "Прочность (МПа)",
+        paramMicro: "Микротрещины",
+        paramCracks: "Трещины",
+        paramFractures: "Разломы",
+        paramFailure: "Разрушение",
+        paramUsage: "Применение",
+        chartTitle: "Прочность классов бетона",
+        themeLight: "☀️",
+        themeDark: "🌙",
+        // НОВЫЕ ПЕРЕВОДЫ ДЛЯ МОДУЛЕЙ
+        mixSelectorTitle: "📋 Подбор смеси",
+        mixSelectorDesc: "Выберите параметры конструкции, и система порекомендует подходящий класс бетона.",
+        constructionType: "🏗️ Тип конструкции:",
+        constructionType_foundation: "🏠 Фундамент",
+        constructionType_column: "🏛️ Колонна",
+        constructionType_beam: "📐 Балка",
+        constructionType_slab: "⬜ Плита перекрытия",
+        constructionType_bridge: "🌉 Мост",
+        loadValue: "⚖️ Нагрузка (МПа):",
+        conditions: "🌦️ Условия эксплуатации:",
+        conditions_normal: "✅ Нормальные",
+        conditions_aggressive: "⚠️ Агрессивная среда",
+        conditions_freeze: "❄️ Заморозки/оттаивание",
+        recommendBtn: "🎯 Рекомендовать бетон",
+        recommendResultPrefix: "Рекомендация:",
+        recommendReason: "Для {construction} с расчётной нагрузкой {load} МПа (с учётом запаса прочности) и эксплуатации в {condition} рекомендуется класс {class} (прочность {strength} МПа). Этот бетон обеспечит необходимую несущую способность и долговечность.",
+        // Что, если?
+        whatifTitle: "🤔 Что, если? Выбор слабого бетона",
+        whatifDesc: "Переместите ползунок, чтобы увидеть последствия выбора менее прочного бетона для моста.",
+        whatifProjectClass: "🏗️ Проектный класс (B45)",
+        whatifWeakClass: "⚠️ Слабый класс (B15)",
+        whatifIntact: "✅ Проектный класс B45. Мост в идеальном состоянии.",
+        whatifCracked: "⚠️ Выбран класс B25. Появились первые трещины. Требуется усиление.",
+        whatifDamaged: "💥 Выбран класс B15. Мост не выдерживает нагрузки, разрушение неизбежно!",
+        // Компаратор
+        comparatorTitle: "⚖️ Компаратор: сила в реальном мире",
+        comparatorSelectLabel: "🔘 Выберите класс бетона:",
+        comparatorCars: "🚗 Легковые автомобили",
+        comparatorCarsCount: "{carsCount} автомобилей создают такое же давление.",
+        comparatorSea: "🌊 Глубина воды",
+        comparatorSeaDepth: "{depth} м (соответствует давлению на этой глубине)",
+        // Общие
+        bridgeImagePlaceholder: "🖼️ Изображение моста (добавьте файлы в assets)",
+        usage: {
+            B10: "Подготовка оснований, стяжки",
+            B15: "Фундаменты для легких построек",
+            B20: "Стены подвалов, перекрытия",
+            B25: "Фундаменты малоэтажных зданий",
+            B30: "Мостовые конструкции",
+            B35: "Высотные здания",
+            B40: "Эстакады, путепроводы",
+            B45: "Опоры мостов, тоннели",
+            B50: "Несущие колонны небоскребов",
+            B55: "Спецсооружения",
+            B60: "Фортификационные сооружения",
+            B70: "Сверхвысокопрочные конструкции",
+            B80: "Сейсмостойкие высотные здания",
+            B90: "Экспериментальные проекты"
+        }
+    },
+    en: {
+        headerTitle: "🧱 Concrete test",
+        headerSpan: "smooth animation",
+        headerSubhead: "60 destruction stages · Realistic cracks · Dynamic fragments",
+        gridHeader: "Concrete classes B10–B90",
+        gridHint: "▼ select class",
+        sortClassAsc: "Class (A-Z)",
+        sortClassDesc: "Class (Z-A)",
+        sortStrengthAsc: "Strength (↑)",
+        sortStrengthDesc: "Strength (↓)",
+        filterAll: "All classes",
+        filterFoundation: "Foundations",
+        filterWalls: "Walls/floors",
+        filterBridges: "Bridges/tunnels",
+        filterHighrise: "High-rise",
+        filterSpecial: "Special structures",
+        favorites: "⭐ Favorites",
+        addToFavorites: "Add to favorites",
+        removeFromFavorites: "Remove from favorites",
+        strengthLabel: "Compressive strength",
+        unit: "MPa",
+        usageLabel: "🏗️ Application",
+        stagesTitle: "📉 Destruction stages",
+        stageMicro: "Microcracks:",
+        stageCracks: "Cracks:",
+        stageFractures: "Fractures:",
+        stageFailure: "Failure:",
+        frameStates: ["Intact", "Microcracks", "Cracks", "Fractures", "Destruction", "COMPLETE DESTRUCTION"],
+        testBtn: "Animate destruction",
+        repeatBtn: "Repeat animation",
+        applyLoad: "Apply",
+        loadTestPlaceholder: "Load (MPa)",
+        resultMsg: "Strength of {class} is {strength} MPa",
+        compareCars: "🚗 3 cars on palm",
+        compareSea: "🌊 Pressure in the Baltic Sea",
+        compareElephants: "🐘 2 elephants",
+        compCarsDesc: "Pressure {strength} MPa equals {carsCount} groups of 3 cars (4.5 t) on a palm of 100 cm².",
+        compSeaDesc: "Strength {strength} MPa corresponds to pressure at a depth of {depth} m. Max depth of the Baltic Sea is 459 m.",
+        compElephantsDesc: "Two elephants (10 t) exert pressure of {strength} MPa on an area of {area} cm².",
+        compareToggle: "🔍 Compare",
+        compareTitle: "Concrete classes comparison",
+        comparePlaceholder1: "Select first class",
+        comparePlaceholder2: "Select second class",
+        compareBtn: "▶ Compare animation",
+        compareReset: "Reset",
+        addToCompare: "➕ Add to compare",
+        removeFromCompare: "➖ Remove",
+        diffStrength: "Strength difference",
+        relativeDiff: "Relative difference",
+        stronger: "Stronger",
+        adviceTitle: "💡 Advice",
+        adviceEqual: "Both classes have equal strength. Choose based on application and cost.",
+        adviceFirst: "Class {class1} is stronger by {percent}%. It is better for critical structures requiring high load capacity.",
+        adviceSecond: "Class {class2} is stronger by {percent}%. It is better for critical structures requiring high load capacity.",
+        adviceFirstByUsage: "Class {class1} is recommended for {usage1}, while class {class2} is for {usage2}. Choose according to your task.",
+        paramStrength: "Strength (MPa)",
+        paramMicro: "Microcracks",
+        paramCracks: "Cracks",
+        paramFractures: "Fractures",
+        paramFailure: "Failure",
+        paramUsage: "Application",
+        chartTitle: "Concrete class strength",
+        themeLight: "☀️",
+        themeDark: "🌙",
+        // НОВЫЕ ПЕРЕВОДЫ ДЛЯ МОДУЛЕЙ (EN)
+        mixSelectorTitle: "📋 Mix selection",
+        mixSelectorDesc: "Select the construction parameters, and the system will recommend a suitable concrete class.",
+        constructionType: "🏗️ Construction type:",
+        constructionType_foundation: "🏠 Foundation",
+        constructionType_column: "🏛️ Column",
+        constructionType_beam: "📐 Beam",
+        constructionType_slab: "⬜ Floor slab",
+        constructionType_bridge: "🌉 Bridge",
+        loadValue: "⚖️ Load (MPa):",
+        conditions: "🌦️ Operating conditions:",
+        conditions_normal: "✅ Normal",
+        conditions_aggressive: "⚠️ Aggressive environment",
+        conditions_freeze: "❄️ Freeze/thaw",
+        recommendBtn: "🎯 Recommend concrete",
+        recommendResultPrefix: "Recommendation:",
+        recommendReason: "For {construction} with a calculated load of {load} MPa (including safety factor) and operation in {condition}, class {class} (strength {strength} MPa) is recommended. This concrete will provide the required load-bearing capacity and durability.",
+        // What if?
+        whatifTitle: "🤔 What if? Choosing weak concrete",
+        whatifDesc: "Move the slider to see the consequences of choosing a weaker concrete for the bridge.",
+        whatifProjectClass: "🏗️ Design class (B45)",
+        whatifWeakClass: "⚠️ Weak class (B15)",
+        whatifIntact: "✅ Design class B45. The bridge is in perfect condition.",
+        whatifCracked: "⚠️ Class B25 selected. First cracks appear. Reinforcement required.",
+        whatifDamaged: "💥 Class B15 selected. The bridge cannot withstand the load, destruction is inevitable!",
+        // Comparator
+        comparatorTitle: "⚖️ Comparator: strength in the real world",
+        comparatorSelectLabel: "🔘 Select concrete class:",
+        comparatorCars: "🚗 Passenger cars",
+        comparatorCarsCount: "{carsCount} cars create the same pressure.",
+        comparatorSea: "🌊 Water depth",
+        comparatorSeaDepth: "{depth} m (corresponds to pressure at this depth)",
+        // Common
+        bridgeImagePlaceholder: "🖼️ Bridge image (add files to assets)",
+        usage: {
+            B10: "Base preparation, screeds",
+            B15: "Foundations for light buildings",
+            B20: "Basement walls, floors",
+            B25: "Foundations for low-rise buildings",
+            B30: "Bridge structures",
+            B35: "High-rise buildings",
+            B40: "Overpasses, viaducts",
+            B45: "Bridge supports, tunnels",
+            B50: "Load-bearing columns of skyscrapers",
+            B55: "Special structures",
+            B60: "Fortifications",
+            B70: "Ultra-high strength structures",
+            B80: "Seismic-resistant high-rise buildings",
+            B90: "Experimental projects"
+        }
+    }
+};
+
+let currentLanguage = 'ru';
+
+export function t(key, params = {}) {
+    const keys = key.split('.');
+    let value = translations[currentLanguage];
+    for (const k of keys) {
+        if (value && value.hasOwnProperty(k)) {
+            value = value[k];
+        } else {
+            console.warn(`Translation key not found: ${key}`);
+            return key; // возвращаем сам ключ, если перевод отсутствует
+        }
+    }
+    if (typeof value === 'string') {
+        return value.replace(/\{(\w+)\}/g, (match, p) => params[p] !== undefined ? params[p] : match);
+    }
+    return value;
+}
+
+export function setLanguage(lang) {
+    if (translations[lang]) {
+        currentLanguage = lang;
+        document.documentElement.lang = lang;
+        window.dispatchEvent(new CustomEvent('languagechange', { detail: lang }));
+        return true;
+    }
+    return false;
+}
+
+export function getLanguage() {
+    return currentLanguage;
+}
